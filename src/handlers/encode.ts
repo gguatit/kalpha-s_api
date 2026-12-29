@@ -1,6 +1,7 @@
 import { jsonResponse } from '../helpers';
+import { base32DecodeBytes, base32EncodeBytes } from '../base32';
 
-const FORMATS = ['base64', 'base64url', 'url', 'html', 'hex', 'unicode', 'rot13'] as const;
+const FORMATS = ['base64', 'base64url', 'base32', 'url', 'html', 'hex', 'unicode', 'rot13'] as const;
 type Format = (typeof FORMATS)[number];
 
 const MAX_INPUT_LENGTH = 10_000;
@@ -28,6 +29,10 @@ function encodeBase64(text: string): string {
 
 function encodeBase64Url(text: string): string {
     return encodeBase64(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function encodeBase32(text: string): string {
+    return base32EncodeBytes(new TextEncoder().encode(text));
 }
 
 function encodeUrl(text: string): string {
@@ -65,6 +70,7 @@ function encode(text: string, format: Format): string {
     switch (format) {
         case 'base64': return encodeBase64(text);
         case 'base64url': return encodeBase64Url(text);
+        case 'base32': return encodeBase32(text);
         case 'url': return encodeUrl(text);
         case 'html': return encodeHtml(text);
         case 'hex': return encodeHex(text);
@@ -85,6 +91,10 @@ function decodeBase64Url(data: string): string {
     let b64 = data.replace(/-/g, '+').replace(/_/g, '/');
     while (b64.length % 4 !== 0) b64 += '=';
     return decodeBase64(b64);
+}
+
+function decodeBase32(data: string): string {
+    return new TextDecoder().decode(base32DecodeBytes(data));
 }
 
 function decodeUrl(data: string): string {
@@ -117,6 +127,7 @@ function decode(data: string, format: Format): string {
     switch (format) {
         case 'base64': return decodeBase64(data);
         case 'base64url': return decodeBase64Url(data);
+        case 'base32': return decodeBase32(data);
         case 'url': return decodeUrl(data);
         case 'html': return decodeHtml(data);
         case 'hex': return decodeHex(data);

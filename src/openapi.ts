@@ -2,8 +2,8 @@ export const OPENAPI = {
   openapi: '3.0.3',
   info: {
     title: "Kalpha's API",
-    version: '0.3.0',
-    description: "Kalpha's API — 실용적인 공개 API 모음. Dead Drop(일회성 비밀 메시지) 및 IP 정보 조회 등을 제공합니다.\n\n📋 이용 안내: 본 API를 서비스에 사용하시려면 dev@kalpha.kr로 서비스명과 사용 방식을 알려주세요.",
+    version: '0.4.0',
+    description: "Kalpha's API — 실용적인 공개 API 모음. Dead Drop(일회성 비밀 메시지), IP 정보 조회, 인코딩, 해시·TOTP·CSP 분석 등 개발자 유틸리티를 제공합니다.\n\n📋 이용 안내: 본 API를 서비스에 사용하시려면 dev@kalpha.kr로 서비스명과 사용 방식을 알려주세요.",
   },
   servers: [
     { url: 'https://api.kalpha.kr', description: 'Production' },
@@ -13,7 +13,8 @@ export const OPENAPI = {
     { name: 'IP Info', description: '요청자의 IP 주소 및 지리 정보 조회' },
     { name: 'QR Code', description: 'QR 코드 생성 (SVG/JSON, WiFi·vCard·이메일 등 지원)' },
     { name: 'Encode/Decode', description: '다양한 형식의 인코딩/디코딩 (Base64, URL, HTML, Hex 등)' },
-    { name: 'Security', description: '보안 관련 유틸리티 (헤더 점검 등)' },
+    { name: 'Security', description: '보안 관련 유틸리티 (헤더 점검, CSP 분석, TOTP)' },
+    { name: 'Dev Tools', description: '개발자 유틸리티 (해시/HMAC, UUID, JWT 디코딩, CIDR, 시간, 헤더 에코)' },
     { name: 'EdgeForge (BETA)', description: '가짜(Mock) JSON 응답 생성기' },
     { name: 'Tarpit', description: '악성 봇 지연용 허니팟 API' },
   ],
@@ -142,7 +143,7 @@ export const OPENAPI = {
       description: '런타임/구현 관련 메타',
       ttlSeconds: 3600,
       deleteOnRead: true,
-      maxMessageLength: 2000,
+      maxMessageLength: 10000,
       responseHeaders: ['Location', 'X-DeadDrop-Id'],
     },
   },
@@ -274,10 +275,10 @@ export const OPENAPI = {
       get: {
         tags: ['Encode/Decode'],
         summary: 'Encode text',
-        description: 'Encodes the given text using the specified format. Supported formats: base64, base64url, url, html, hex, unicode, rot13.',
+        description: 'Encodes the given text using the specified format. Supported formats: base64, base64url, base32, url, html, hex, unicode, rot13.',
         parameters: [
           { name: 'text', in: 'query', required: true, description: 'Text to encode', schema: { type: 'string' } },
-          { name: 'format', in: 'query', required: true, description: 'Encoding format', schema: { type: 'string', enum: ['base64', 'base64url', 'url', 'html', 'hex', 'unicode', 'rot13'] } },
+          { name: 'format', in: 'query', required: true, description: 'Encoding format', schema: { type: 'string', enum: ['base64', 'base64url', 'base32', 'url', 'html', 'hex', 'unicode', 'rot13'] } },
         ],
         responses: {
           '200': {
@@ -293,10 +294,10 @@ export const OPENAPI = {
       get: {
         tags: ['Encode/Decode'],
         summary: 'Decode data',
-        description: 'Decodes the given data using the specified format. Supported formats: base64, base64url, url, html, hex, unicode, rot13.',
+        description: 'Decodes the given data using the specified format. Supported formats: base64, base64url, base32, url, html, hex, unicode, rot13.',
         parameters: [
           { name: 'data', in: 'query', required: true, description: 'Data to decode', schema: { type: 'string' } },
-          { name: 'format', in: 'query', required: true, description: 'Decoding format', schema: { type: 'string', enum: ['base64', 'base64url', 'url', 'html', 'hex', 'unicode', 'rot13'] } },
+          { name: 'format', in: 'query', required: true, description: 'Decoding format', schema: { type: 'string', enum: ['base64', 'base64url', 'base32', 'url', 'html', 'hex', 'unicode', 'rot13'] } },
         ],
         responses: {
           '200': {
@@ -336,6 +337,161 @@ export const OPENAPI = {
             description: 'ECH check result',
             content: { 'application/json': { schema: { $ref: '#/components/schemas/EchCheckResponse' } } },
           },
+        },
+      },
+    },
+    '/security/csp': {
+      get: {
+        tags: ['Security'],
+        summary: 'Analyze a CSP policy string',
+        description: 'Parses a Content-Security-Policy header value and reports risky directives (unsafe-inline, unsafe-eval, wildcards, missing directives) with a score. No network requests are made.',
+        parameters: [
+          { name: 'policy', in: 'query', required: true, description: 'CSP header value', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'CSP analysis', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+      post: {
+        tags: ['Security'],
+        summary: 'Analyze a CSP policy string (POST)',
+        description: 'Same as GET. Send `{"policy":"..."}` (JSON) or the raw CSP string as text/plain.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { type: 'object', properties: { policy: { type: 'string' } } } },
+            'text/plain': { schema: { type: 'string' } },
+          },
+        },
+        responses: {
+          '200': { description: 'CSP analysis', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/totp': {
+      get: {
+        tags: ['Security'],
+        summary: 'Generate a TOTP code from a base32 secret',
+        description: 'Computes an RFC 6238 TOTP code using WebCrypto HMAC. Supports SHA-1/SHA-256/SHA-512 and custom digits/period/time.',
+        parameters: [
+          { name: 'secret', in: 'query', required: true, description: 'Base32-encoded TOTP secret', schema: { type: 'string' } },
+          { name: 'digits', in: 'query', description: 'Code length (6-8, default 6)', schema: { type: 'integer', enum: [6, 7, 8], default: 6 } },
+          { name: 'period', in: 'query', description: 'Time step in seconds (1-300, default 30)', schema: { type: 'integer', default: 30 } },
+          { name: 'algorithm', in: 'query', description: 'HMAC hash algorithm', schema: { type: 'string', enum: ['sha1', 'sha256', 'sha512'], default: 'sha1' } },
+          { name: 'time', in: 'query', description: 'Optional unix time (seconds or milliseconds) to evaluate', schema: { type: 'number' } },
+        ],
+        responses: {
+          '200': {
+            description: 'TOTP code',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    code: { type: 'string', example: '287082' },
+                    digits: { type: 'integer' },
+                    period: { type: 'integer' },
+                    algorithm: { type: 'string' },
+                    counter: { type: 'string' },
+                    remaining: { type: 'integer' },
+                    time: { type: 'number' },
+                  },
+                },
+              },
+            },
+          },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    // ── Dev Tools ──
+    '/hash': {
+      get: {
+        tags: ['Dev Tools'],
+        summary: 'Compute SHA hash or HMAC',
+        description: 'Computes SHA-1/SHA-256/SHA-384/SHA-512 digest (or HMAC when `key` is provided) of the text. Output is hex (default) or base64.',
+        parameters: [
+          { name: 'text', in: 'query', required: true, description: 'Input text', schema: { type: 'string' } },
+          { name: 'algo', in: 'query', description: 'Hash algorithm (default: sha256)', schema: { type: 'string', enum: ['sha1', 'sha256', 'sha384', 'sha512'], default: 'sha256' } },
+          { name: 'encoding', in: 'query', description: 'Output encoding (default: hex)', schema: { type: 'string', enum: ['hex', 'base64'], default: 'hex' } },
+          { name: 'key', in: 'query', description: 'Optional HMAC key', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Digest', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/uuid': {
+      get: {
+        tags: ['Dev Tools'],
+        summary: 'Generate UUID v4 values',
+        parameters: [
+          { name: 'count', in: 'query', description: 'Number of UUIDs to generate (1-100, default 1)', schema: { type: 'integer', default: 1 } },
+        ],
+        responses: {
+          '200': {
+            description: 'UUIDs',
+            content: {
+              'application/json': {
+                schema: { type: 'object', properties: { uuids: { type: 'array', items: { type: 'string', example: '9b2f...' } } } },
+              },
+            },
+          },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/jwt/decode': {
+      get: {
+        tags: ['Dev Tools'],
+        summary: 'Decode a JWT without verifying the signature',
+        description: 'Base64url-decodes the JWT header and payload. Does NOT verify the signature (`verified: false`).',
+        parameters: [
+          { name: 'token', in: 'query', required: true, description: 'JWT string', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Decoded JWT', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/cidr': {
+      get: {
+        tags: ['Dev Tools'],
+        summary: 'Calculate CIDR range (IPv4/IPv6) and test an IP',
+        parameters: [
+          { name: 'cidr', in: 'query', required: true, description: 'CIDR notation, e.g. 192.168.1.0/24', schema: { type: 'string' } },
+          { name: 'ip', in: 'query', description: 'Optional IP address to test for membership', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'CIDR information', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/time': {
+      get: {
+        tags: ['Dev Tools'],
+        summary: 'Server time and timestamp conversion',
+        parameters: [
+          { name: 'ts', in: 'query', description: 'Unix timestamp (seconds or milliseconds) to convert', schema: { type: 'number' } },
+          { name: 'tz', in: 'query', description: 'Optional IANA timezone for local formatting (e.g. Asia/Seoul)', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Current or converted time', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/headers': {
+      get: {
+        tags: ['Dev Tools'],
+        summary: 'Echo request headers as JSON',
+        responses: {
+          '200': { description: 'Request headers', content: { 'application/json': { schema: { type: 'object' } } } },
         },
       },
     },
@@ -392,7 +548,7 @@ export const OPENAPI = {
     ui: { docsPage: '/docs', cssServedInline: true },
     policies: {
       defaultTTLSeconds: 3600,
-      maxMessageLength: 2000,
+      maxMessageLength: 10000,
       rateLimit: { requestsPerMinute: 60 },
     },
   },

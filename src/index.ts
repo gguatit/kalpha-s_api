@@ -15,6 +15,9 @@ import { handleEchCheck } from './handlers/ech';
 import { MAX_MESSAGE_LENGTH, UUID_REGEX, getCorsHeaders, isOriginAllowed, jsonResponse, withCors } from './helpers';
 import { handleEdgeForge } from './handlers/edgeforge';
 import { handleTarpit, tarpitPaths } from './handlers/tarpit';
+import { handleCidr, handleHash, handleHeaders, handleJwtDecode, handleTime, handleUuid } from './handlers/devtools';
+import { handleCsp } from './handlers/csp';
+import { handleTotp } from './handlers/totp';
 
 export type { Env };
 
@@ -175,6 +178,38 @@ export default {
       return respond(handleDecode(request));
     }
 
+    // ─── Dev Tools API ─────────────────────────────
+
+    // GET /hash — 해시/HMAC
+    if (request.method === 'GET' && pathname === '/hash') {
+      return respond(await handleHash(request));
+    }
+
+    // GET /uuid — UUID v4 생성
+    if (request.method === 'GET' && pathname === '/uuid') {
+      return respond(handleUuid(request));
+    }
+
+    // GET /jwt/decode — JWT 디코딩 (서명 검증 없음)
+    if (request.method === 'GET' && pathname === '/jwt/decode') {
+      return respond(handleJwtDecode(request));
+    }
+
+    // GET /cidr — CIDR 계산/IP 포함 여부
+    if (request.method === 'GET' && pathname === '/cidr') {
+      return respond(handleCidr(request));
+    }
+
+    // GET /time — 서버 시간/타임스탬프 변환
+    if (request.method === 'GET' && pathname === '/time') {
+      return respond(handleTime(request));
+    }
+
+    // GET /headers — 요청 헤더 에코
+    if (request.method === 'GET' && pathname === '/headers') {
+      return respond(handleHeaders(request));
+    }
+
     // ─── Security API ──────────────────────────────
 
     // GET /security/headers — 보안 헤더 점검
@@ -185,6 +220,16 @@ export default {
     // GET /security/ech — ECH 지원 여부 점검
     if (request.method === 'GET' && pathname === '/security/ech') {
       return respond(await handleEchCheck(request));
+    }
+
+    // GET/POST /security/csp — CSP 헤더 문자열 정적 분석
+    if ((request.method === 'GET' || request.method === 'POST') && pathname === '/security/csp') {
+      return respond(await handleCsp(request));
+    }
+
+    // GET /totp — base32 시크릿으로 TOTP 코드 계산
+    if (request.method === 'GET' && pathname === '/totp') {
+      return respond(await handleTotp(request));
     }
 
     // ─── EdgeForge (BETA) ──────────────────────────

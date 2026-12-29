@@ -18,22 +18,23 @@ graph TB
         B[Cloudflare Worker<br/>Entry Point]
         C[CORS Preflight]
         D[Bearer Auth]
-        E[Rate Limiter<br/>IP 기반 60req/60s]
+        E[Rate Limiter<br/>IP 기반 60req/60s · D1 원자 카운터]
     end
 
     subgraph "API Handlers"
         F[Dead Drop<br/>Store / Read]
         G[IP Info<br/>Full / Simple]
         H[QR Code<br/>SVG / JSON]
-        J2[Encode/Decode<br/>Base64 / URL / Hex 등]
-        S[Security API<br/>Header Inspector]
+        J2[Encode/Decode<br/>Base64 / Base32 / URL / Hex 등]
+        S[Security API<br/>Headers / CSP / TOTP]
+        DT[Dev Tools<br/>Hash / UUID / JWT / CIDR / Time / Headers]
         M[EdgeForge API<br/>Mock JSON Generator]
         T[Tarpit API<br/>Endless Dummy Stream]
         I[Docs<br/>Swagger UI / OpenAPI]
     end
 
     subgraph "Storage"
-        J[Cloudflare KV<br/>Rate Limit Counter]
+        J[Cloudflare D1<br/>rate_limits Table]
         K[Cloudflare D1<br/>dead_drops Table]
     end
 
@@ -46,11 +47,12 @@ graph TB
     E --> H
     E --> J2
     E --> S
+    E --> DT
     E --> M
     E --> T
     E --> I
     F -->|atomic INSERT / DELETE RETURNING| K
-    E -.->|Rate Limit Counter| J
+    E -.->|atomic UPSERT Counter| J
 ```
 
 ### 요청 처리 흐름
@@ -59,15 +61,24 @@ graph TB
 1. 클라이언트 → HTTPS 요청 → Cloudflare Worker (Entry Point)
 2. CORS Preflight 처리 (OPTIONS → 204 응답)
 3. Bearer 토큰 인증 검사 (/store, /read/{id} 대상, API_KEY 설정 시)
-4. IP 기반 Rate Limiting (KV 카운터, 60초 윈도우, 60회 제한)
+4. IP 기반 Rate Limiting (D1 원자 카운터, 60초 윈도우, 60회 제한)
 5. 라우팅 → 해당 핸들러로 요청 전달
    ├── POST /store       → 메시지 저장 (D1, 1시간 만료)
    ├── GET  /read/{id}   → 메시지 원자적 읽기 & 즉시 삭제
    ├── GET  /ip          → CF 엣지 데이터 기반 IP 정보
    ├── GET  /ip/simple   → IP 주소만 반환
    ├── GET  /qr          → QR 코드 생성 (SVG/JSON)
-   ├── GET  /encode      → 텍스트 인코딩 (Base64, URL, Hex 등)
+   ├── GET  /encode      → 텍스트 인코딩 (Base64, Base32, URL, Hex 등)
    ├── GET  /decode      → 데이터 디코딩
+   ├── GET  /security/headers → 웹사이트 보안 헤더 분석
+   ├── GET/POST /security/csp → CSP 정책 문자열 정적 분석
+   ├── GET  /totp        → base32 시크릿으로 TOTP 코드 계산
+   ├── GET  /hash        → SHA-1/256/384/512 해시·HMAC
+   ├── GET  /uuid        → UUID v4 생성
+   ├── GET  /jwt/decode  → JWT 헤더/페이로드 디코딩 (서명 미검증)
+   ├── GET  /cidr        → IPv4/IPv6 CIDR 계산·IP 포함 여부
+   ├── GET  /time        → 서버 시간·타임스탬프 변환
+   ├── GET  /headers     → 요청 헤더 에코
    ├── GET  /edgeforge   → 가짜(Mock) JSON 응답 생성
    ├── GET  /.env 등     → Tarpit (악성 봇 대기용 무한 스트림 반환)
    ├── GET  /openapi.json → OpenAPI 3.0 스펙
@@ -115,8 +126,9 @@ sequenceDiagram
 | **Dead Drop** | 한 번만 읽을 수 있는 임시 비밀 메시지 저장소 |
 | **IP Info** | 요청자의 IP 주소 및 지리/네트워크 정보 조회 |
 | **QR Code** | QR 코드 생성 (SVG/JSON, WiFi·vCard·이메일 등 지원) |
-| **Encode/Decode** | 다양한 형식의 인코딩/디코딩 (Base64, URL, HTML, Hex 등) |
-| **Security API** | HTTP 보안 헤더 분석 및 등급 산출 |
+| **Encode/Decode** | 다양한 형식의 인코딩/디코딩 (Base64, Base32, URL, HTML, Hex 등) |
+| **Security API** | HTTP 보안 헤더 분석, CSP 정책 정적 분석, TOTP 코드 생성 |
+| **Dev Tools** | 해시/HMAC, UUID, JWT 디코딩, CIDR 계산, 시간 변환, 헤더 에코 |
 | **EdgeForge API (Beta)** | 테스트를 위한 가짜(Mock) JSON 응답 생성기 |
 | **Tarpit API** | 악성 봇 지연용 허니팟 API (`/.env` 등) |
 
@@ -285,6 +297,7 @@ curl "https://api.kalpha.kr/qr?type=geo&lat=37.5660&lng=126.9784" -o location.sv
 |------|------|
 | `base64` | 표준 Base64 인코딩 |
 | `base64url` | URL-safe Base64 (`+/` → `-_`, 패딩 제거) |
+| `base32` | RFC 4648 Base32 (A-Z2-7, `=` 패딩) |
 | `url` | URL 인코딩 (`encodeURIComponent`) |
 | `html` | HTML 엔티티 (`<` → `&lt;` 등) |
 | `hex` | 16진수 문자열 (`hello` → `68656c6c6f`) |
@@ -368,6 +381,37 @@ curl "https://api.kalpha.kr/security/headers?url=https://kalpha.kr"
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
 | `GET` | `/security/headers?url={url}` | 웹사이트 보안 헤더 분석 |
+| `GET / POST` | `/security/csp` | CSP 정책 문자열 분석 (외부 요청 없음) |
+| `GET` | `/totp?secret={base32}` | TOTP 코드 계산 (SHA-1/256/512, digits 6~8) |
+
+### CSP 정책 분석
+
+```bash
+curl "https://api.kalpha.kr/security/csp?policy=default-src%20'self';%20script-src%20'self'%20'unsafe-inline'"
+```
+
+응답은 파싱된 `directives`, 위험 요소 `findings`(severity/message), `score`(0~100), `grade`(A~F)를 포함합니다. `POST /security/csp`에는 JSON `{"policy":"..."}` 또는 `text/plain` 본문을 보낼 수 있습니다.
+
+### TOTP
+
+```bash
+curl "https://api.kalpha.kr/totp?secret=JBSWY3DPEHPK3PXP&digits=6&period=30"
+```
+
+응답 예: `{"code":"287082","digits":6,"period":30,"algorithm":"sha1","counter":"...","remaining":12,"time":...}`
+
+---
+
+## Dev Tools API
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| `GET` | `/hash?text={text}&algo=sha256&encoding=hex` | SHA-1/256/384/512 해시. `&key={key}`로 HMAC |
+| `GET` | `/uuid?count={1~100}` | UUID v4 생성 |
+| `GET` | `/jwt/decode?token={jwt}` | JWT 헤더/페이로드 디코딩 (서명 미검증, `verified:false`) |
+| `GET` | `/cidr?cidr={ip/prefix}` | IPv4/IPv6 CIDR 범위 계산. `&ip=`로 포함 여부 확인 |
+| `GET` | `/time?tz={IANA}` | 서버 시간(unix/ms/ISO/KST). `&ts=`로 타임스탬프 변환 |
+| `GET` | `/headers` | 요청 헤더를 JSON으로 에코 |
 
 ---
 
@@ -584,14 +628,18 @@ src/
 ├── types.ts          # Env 인터페이스
 ├── helpers.ts        # 상수, CORS, jsonResponse 헬퍼
 ├── auth.ts           # Bearer 토큰 인증
-├── ratelimit.ts      # IP 기반 Rate Limiter
+├── ratelimit.ts      # IP 기반 Rate Limiter (D1 원자 카운터)
+├── base32.ts         # Base32 인코딩/디코딩 공용 헬퍼
 ├── docs.ts           # Swagger UI HTML 템플릿
 ├── openapi.ts        # OpenAPI 스펙
 └── handlers/
     ├── ip.ts         # IP Info API 핸들러
     ├── qr.ts         # QR Code API 핸들러
-    ├── encode.ts     # Encode/Decode API 핸들러
+    ├── encode.ts     # Encode/Decode API 핸들러 (base32 포함)
     ├── security.ts   # Security API 핸들러
+    ├── csp.ts        # CSP 정책 정적 분석 핸들러
+    ├── totp.ts       # TOTP 코드 계산 핸들러
+    ├── devtools.ts   # 해시·UUID·JWT·CIDR·시간·헤더 핸들러
     └── edgeforge.ts  # EdgeForge API 핸들러
 ```
 
@@ -619,7 +667,7 @@ npm run typecheck    # tsc --noEmit
 ## Rate Limiting
 
 모든 엔드포인트에 **IP 기반 Rate Limiting**이 적용됩니다 (60초당 60회).
-초과 시 `429 Too Many Requests`를 반환합니다.
+초과 시 `429 Too Many Requests`를 반환합니다. 카운터는 D1 `rate_limits` 테이블에 단일 `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` 문장으로 원자적으로 기록됩니다 (KV 기반 카운터는 비원자성으로 제거됨).
 
 ---
 
