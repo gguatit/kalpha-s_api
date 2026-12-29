@@ -183,7 +183,16 @@ header p {
   margin-bottom: 0.4rem;
 }
 
-.input-group input {
+.input-group.wrap {
+  flex-wrap: wrap;
+}
+
+.input-group.wrap input {
+  flex: 1 1 120px;
+}
+
+.input-group input,
+.input-group textarea {
   flex: 1;
   min-width: 0;
   border: 1px solid var(--line-soft);
@@ -192,13 +201,21 @@ header p {
   background: var(--bg-soft);
   color: var(--text-main);
   font-size: 0.92rem;
+  font-family: inherit;
 }
 
-.input-group input::placeholder {
+.input-group textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.input-group input::placeholder,
+.input-group textarea::placeholder {
   color: #808080;
 }
 
-.input-group input:focus {
+.input-group input:focus,
+.input-group textarea:focus {
   outline: none;
   border-color: var(--line-strong);
   box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);

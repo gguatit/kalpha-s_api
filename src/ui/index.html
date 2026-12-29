@@ -40,22 +40,24 @@
     <!-- Encode/Decode -->
     <div class="section">
       <h2>Encode/Decode</h2>
-      <p>다양한 형식의 인코딩/디코딩 (Base64, URL, HTML, Hex 등)</p>
+      <p>다양한 형식의 인코딩/디코딩 (Base64, Base32, URL, HTML, Hex 등)</p>
       <div class="api-grid">
         <div class="api-card">
           <h3>인코딩 (GET /encode)</h3>
-          <p>문자열을 다양한 포맷으로 인코딩할 수 있으며, 현재는 Base64 예시를 제공합니다.</p>
+          <p>문자열을 다양한 포맷으로 인코딩합니다. (base64, base64url, base32, url, html, hex, unicode, rot13)</p>
           <div class="input-group">
             <input type="text" id="encodeInput" value="안녕하세요" placeholder="변환할 텍스트 입력">
+            <input type="text" id="encodeFormat" value="base64" placeholder="format" style="max-width:110px">
             <button class="btn" onclick="testEncode()">인코딩</button>
           </div>
           <pre id="encodeResult" class="result-box"></pre>
         </div>
         <div class="api-card">
           <h3>디코딩 (GET /decode)</h3>
-          <p>다양한 포맷의 인코딩 데이터를 디코딩할 수 있으며, 현재는 Base64 예시를 제공합니다.</p>
+          <p>다양한 포맷의 인코딩 데이터를 디코딩합니다.</p>
           <div class="input-group">
-            <input type="text" id="decodeInput" value="7JWI64WV7ZWY7IS47JqU" placeholder="Base64 텍스트 입력">
+            <input type="text" id="decodeInput" value="7JWI64WV7ZWY7IS47JqU" placeholder="인코딩된 텍스트 입력">
+            <input type="text" id="decodeFormat" value="base64" placeholder="format" style="max-width:110px">
             <button class="btn" onclick="testDecode()">디코딩</button>
           </div>
           <pre id="decodeResult" class="result-box"></pre>
@@ -88,6 +90,7 @@
           <p>내용을 암호화하여 서버에 임시 저장하고 고유 ID를 발급받습니다.</p>
           <div class="input-group">
             <input type="text" id="storeInput" placeholder="비밀 메시지 내용 입력">
+            <input type="number" id="storeTtl" value="3600" min="60" max="86400" title="TTL(초)" style="max-width:100px">
             <button class="btn" onclick="testStore()">저장</button>
           </div>
           <pre id="storeResult" class="result-box"></pre>
@@ -134,6 +137,279 @@
           <p>악성 스캐너/봇을 추적·대기시키기 위한 허니팟. <br/>1초 간격으로 무의미한 JSON 스트림 데이터를 반환하여 30초 동안 강제로 대기시킵니다.</p>
           <button class="btn" onclick="testTarpit()">허니팟 테스트(.env)</button>
           <pre id="tarpitResult" class="result-box"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Schedule -->
+    <div class="section">
+      <h2>날짜·스케줄</h2>
+      <p>크론식 다음 실행 시각 계산과 공휴일 조회</p>
+      <div class="api-grid">
+        <div class="api-card">
+          <h3>크론식 해석 (GET /cron)</h3>
+          <p>크론식의 다음 실행 시각을 타임존과 함께 계산합니다.</p>
+          <div class="input-group wrap">
+            <input type="text" id="cronExpr" value="*/15 * * * *" placeholder="크론식 (5필드)">
+            <input type="text" id="cronTz" value="UTC" placeholder="tz (예: Asia/Seoul)" style="max-width:140px">
+            <input type="number" id="cronN" value="5" min="1" max="20" style="max-width:76px">
+            <button class="btn" onclick="testCron()">계산</button>
+          </div>
+          <pre id="cronResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>공휴일 (GET /holidays)</h3>
+          <p>연도별 공휴일 목록 (KR: 2025~2026)</p>
+          <div class="input-group wrap">
+            <input type="number" id="holidayYear" value="2026" placeholder="연도" style="max-width:100px">
+            <input type="text" id="holidayCountry" value="KR" placeholder="국가" style="max-width:90px">
+            <button class="btn" onclick="testHolidays()">조회</button>
+          </div>
+          <pre id="holidayResult" class="result-box"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dev Tools -->
+    <div class="section">
+      <h2>Dev Tools</h2>
+      <p>해시·HMAC, UUID, JWT, CIDR, 시간, 헤더</p>
+      <div class="api-grid">
+        <div class="api-card">
+          <h3>해시 / HMAC (GET /hash)</h3>
+          <p>SHA-1/256/384/512 또는 HMAC (key 입력 시)</p>
+          <div class="input-group wrap">
+            <input type="text" id="hashText" value="hello" placeholder="텍스트">
+            <input type="text" id="hashAlgo" value="sha256" placeholder="algo" style="max-width:96px">
+            <input type="text" id="hashKey" placeholder="HMAC key (선택)" style="max-width:150px">
+            <button class="btn" onclick="testHash()">실행</button>
+          </div>
+          <pre id="hashResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>UUID (GET /uuid)</h3>
+          <p>UUID v4 생성 (1~100개)</p>
+          <div class="input-group">
+            <input type="number" id="uuidCount" value="1" min="1" max="100" style="max-width:100px">
+            <button class="btn" onclick="testUuid()">생성</button>
+          </div>
+          <pre id="uuidResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>JWT 디코딩 (GET /jwt/decode)</h3>
+          <p>헤더/페이로드 디코딩 (서명은 검증하지 않음)</p>
+          <div class="input-group">
+            <input type="text" id="jwtInput" value="eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJrYWxwaGEifQ.sig" placeholder="JWT 토큰">
+            <button class="btn" onclick="testJwt()">디코딩</button>
+          </div>
+          <pre id="jwtResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>CIDR 계산 (GET /cidr)</h3>
+          <p>IPv4/IPv6 CIDR 범위와 IP 포함 여부</p>
+          <div class="input-group wrap">
+            <input type="text" id="cidrInput" value="192.168.1.0/24" placeholder="CIDR">
+            <input type="text" id="cidrIp" value="192.168.1.10" placeholder="IP (선택)" style="max-width:150px">
+            <button class="btn" onclick="testCidr()">계산</button>
+          </div>
+          <pre id="cidrResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>시간 / 타임스탬프 (GET /time)</h3>
+          <p>서버 시간 조회 및 타임스탬프 변환</p>
+          <div class="input-group wrap">
+            <input type="text" id="timeTz" value="Asia/Seoul" placeholder="tz (선택)" style="max-width:150px">
+            <input type="text" id="timeTs" placeholder="ts (초/ms, 선택)" style="max-width:170px">
+            <button class="btn" onclick="testTime()">조회</button>
+          </div>
+          <pre id="timeResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>요청 헤더 에코 (GET /headers)</h3>
+          <p>현재 요청에 담긴 헤더를 JSON으로 반환합니다.</p>
+          <button class="btn" onclick="testHeaders()">헤더 보기</button>
+          <pre id="headersResult" class="result-box"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Security Tools -->
+    <div class="section">
+      <h2>Security Tools</h2>
+      <p>CSP 정책 분석, TOTP, SRI, 비밀번호 강도</p>
+      <div class="api-grid">
+        <div class="api-card">
+          <h3>CSP 정책 분석 (GET /security/csp)</h3>
+          <p>CSP 헤더 문자열을 정적 분석해 위험 요소와 점수를 알려줍니다.</p>
+          <div class="input-group">
+            <input type="text" id="cspInput" value="default-src 'self'; script-src 'self' 'unsafe-inline'" placeholder="CSP 정책">
+            <button class="btn" onclick="testCsp()">분석</button>
+          </div>
+          <pre id="cspResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>TOTP 코드 (GET /totp)</h3>
+          <p>Base32 시크릿으로 현재 TOTP 코드를 계산합니다.</p>
+          <div class="input-group">
+            <input type="text" id="totpSecret" value="JBSWY3DPEHPK3PXP" placeholder="Base32 시크릿">
+            <button class="btn" onclick="testTotp()">계산</button>
+          </div>
+          <pre id="totpResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>SRI 생성 (GET /sri)</h3>
+          <p>리소스 무결성(SRI) 문자열 생성 — sha256/384/512</p>
+          <div class="input-group wrap">
+            <input type="text" id="sriInput" value="console.log('hello');" placeholder="텍스트">
+            <input type="text" id="sriAlgo" value="sha384" placeholder="algo" style="max-width:96px">
+            <button class="btn" onclick="testSri()">계산</button>
+          </div>
+          <pre id="sriResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>비밀번호 강도 (GET /password/strength)</h3>
+          <p>엔트로피·패턴 기반 강도 추정</p>
+          <div class="input-group">
+            <input type="text" id="pwdStrengthInput" value="P@ssw0rd123!" placeholder="비밀번호">
+            <button class="btn" onclick="testPasswordStrength()">평가</button>
+          </div>
+          <pre id="pwdStrengthResult" class="result-box"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Text Tools -->
+    <div class="section">
+      <h2>Text Tools</h2>
+      <p>diff, 마크다운 변환, CSV, 정규식</p>
+      <div class="api-grid">
+        <div class="api-card">
+          <h3>Diff (GET /diff)</h3>
+          <p>두 텍스트의 라인 비교 결과</p>
+          <div class="input-group wrap">
+            <input type="text" id="diffA" value="hello world" placeholder="A 텍스트">
+            <input type="text" id="diffB" value="hello there" placeholder="B 텍스트">
+            <button class="btn" onclick="testDiff()">비교</button>
+          </div>
+          <pre id="diffResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>Markdown 변환 (GET /markdown)</h3>
+          <p>마크다운 → HTML 또는 plain 텍스트</p>
+          <div class="input-group wrap">
+            <input type="text" id="markdownInput" value="# Hello **world**" placeholder="마크다운">
+            <input type="text" id="markdownFormat" value="html" placeholder="html/plain" style="max-width:100px">
+            <button class="btn" onclick="testMarkdown()">변환</button>
+          </div>
+          <pre id="markdownResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>CSV → JSON (GET /csv)</h3>
+          <p>CSV 데이터를 JSON으로 변환합니다.</p>
+          <div class="input-group">
+            <textarea id="csvInput" rows="2" placeholder="CSV">name,age
+kalpha,30
+guest,20</textarea>
+            <button class="btn" onclick="testCsv()">변환</button>
+          </div>
+          <pre id="csvResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>정규식 테스트 (GET /regex)</h3>
+          <p>패턴·플래그·입력으로 매치 결과/그룹 확인</p>
+          <div class="input-group wrap">
+            <input type="text" id="regexPattern" value="[a-z]+" placeholder="패턴">
+            <input type="text" id="regexFlags" value="g" placeholder="flags" style="max-width:70px">
+            <input type="text" id="regexInput" value="Hello World 123" placeholder="입력">
+            <button class="btn" onclick="testRegex()">실행</button>
+          </div>
+          <pre id="regexResult" class="result-box"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Random & IDs -->
+    <div class="section">
+      <h2>Random &amp; IDs</h2>
+      <p>비밀번호·패스프레이즈, ULID, NanoID</p>
+      <div class="api-grid">
+        <div class="api-card">
+          <h3>비밀번호 생성 (GET /password)</h3>
+          <p>안전한 랜덤 비밀번호 / 패스프레이즈</p>
+          <div class="input-group wrap">
+            <input type="text" id="passwordType" value="random" placeholder="random/passphrase" style="max-width:130px">
+            <input type="number" id="passwordLength" value="16" min="8" max="128" style="max-width:90px">
+            <button class="btn" onclick="testPassword()">생성</button>
+          </div>
+          <pre id="passwordResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>ULID (GET /ulid)</h3>
+          <p>시간순 정렬 가능한 ULID 생성</p>
+          <div class="input-group">
+            <button class="btn" onclick="testUlid()">생성</button>
+          </div>
+          <pre id="ulidResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>NanoID (GET /nanoid)</h3>
+          <p>짧은 랜덤 ID (size 21, count 1)</p>
+          <div class="input-group wrap">
+            <input type="number" id="nanoidSize" value="21" min="1" max="64" style="max-width:80px">
+            <input type="number" id="nanoidCount" value="1" min="1" max="100" style="max-width:80px">
+            <button class="btn" onclick="testNanoid()">생성</button>
+          </div>
+          <pre id="nanoidResult" class="result-box"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Network -->
+    <div class="section">
+      <h2>Network</h2>
+      <p>DNS 레코드 조회, 확장자↔MIME 변환</p>
+      <div class="api-grid">
+        <div class="api-card">
+          <h3>DNS 조회 (GET /dns)</h3>
+          <p>Cloudflare DoH 기반 레코드 조회 (A, AAAA, MX, TXT 등)</p>
+          <div class="input-group wrap">
+            <input type="text" id="dnsName" value="example.com" placeholder="도메인">
+            <input type="text" id="dnsType" value="A" placeholder="type" style="max-width:80px">
+            <button class="btn" onclick="testDns()">조회</button>
+          </div>
+          <pre id="dnsResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>MIME 조회 (GET /mime)</h3>
+          <p>확장자 또는 MIME 타입으로 상호 조회</p>
+          <div class="input-group">
+            <input type="text" id="mimeQuery" value="json" placeholder="ext 또는 mime (예: json / application/json)">
+            <button class="btn" onclick="testMime()">조회</button>
+          </div>
+          <pre id="mimeResult" class="result-box"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Webhook Bin -->
+    <div class="section">
+      <h2>Webhook Bin</h2>
+      <p>임시 웹훅 URL을 만들어 들어오는 요청을 확인합니다 (TTL 1시간)</p>
+      <div class="api-grid">
+        <div class="api-card">
+          <h3>빈 생성 (POST /webhook/bin)</h3>
+          <p>요청을 받을 임시 URL과 조회용 ID를 발급합니다.</p>
+          <button class="btn" onclick="testWebhookCreate()">빈 생성</button>
+          <pre id="webhookCreateResult" class="result-box"></pre>
+        </div>
+        <div class="api-card">
+          <h3>요청 확인 (GET /webhook/bin/:id)</h3>
+          <p>빈에 수집된 요청 목록을 조회합니다.</p>
+          <div class="input-group">
+            <input type="text" id="webhookBinId" placeholder="빈 ID">
+            <button class="btn" onclick="testWebhookView()">조회</button>
+          </div>
+          <pre id="webhookViewResult" class="result-box"></pre>
         </div>
       </div>
     </div>
@@ -327,14 +603,16 @@
 
     window.testEncode = () => {
       const val = document.getElementById('encodeInput').value;
+      const format = (document.getElementById('encodeFormat')?.value || 'base64').trim();
       if (!val) return alert('검색어를 먼저 입력해주세요.');
-      apiCall('GET', '/encode?text=' + encodeURIComponent(val) + '&format=base64', 'encodeResult');
+      apiCall('GET', '/encode?text=' + encodeURIComponent(val) + '&format=' + encodeURIComponent(format), 'encodeResult');
     };
 
     window.testDecode = () => {
       const val = document.getElementById('decodeInput').value;
+      const format = (document.getElementById('decodeFormat')?.value || 'base64').trim();
       if (!val) return alert('검색어를 먼저 입력해주세요.');
-      apiCall('GET', '/decode?data=' + encodeURIComponent(val) + '&format=base64', 'decodeResult');
+      apiCall('GET', '/decode?data=' + encodeURIComponent(val) + '&format=' + encodeURIComponent(format), 'decodeResult');
     };
 
     window.testQR = async () => {
@@ -362,7 +640,9 @@
       showResult('storeResult', '서버에 저장 중...');
       
       try {
-        const res = await fetch('/store', {
+        const ttl = (document.getElementById('storeTtl')?.value || '').trim();
+        const ttlQuery = ttl ? '?ttl=' + encodeURIComponent(ttl) : '';
+        const res = await fetch('/store' + ttlQuery, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: val })
@@ -430,6 +710,70 @@
       } catch (err) {
         el.textContent += '\n\n스트림 통신 중 오류가 발생했습니다: ' + err.message;
       }
+    };
+
+    // ── 신규 API용 헬퍼 및 테스트 함수 ──
+    const buildQuery = (params) => Object.entries(params)
+      .filter(([, v]) => v !== '' && v !== null && v !== undefined)
+      .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v))
+      .join('&');
+    const valueOf = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+
+    window.testCron = () => apiCall('GET', '/cron?' + buildQuery({ expr: valueOf('cronExpr'), n: valueOf('cronN'), tz: valueOf('cronTz') }), 'cronResult');
+    window.testHolidays = () => apiCall('GET', '/holidays?' + buildQuery({ year: valueOf('holidayYear'), country: valueOf('holidayCountry') }), 'holidayResult');
+    window.testHash = () => apiCall('GET', '/hash?' + buildQuery({ text: valueOf('hashText'), algo: valueOf('hashAlgo'), key: valueOf('hashKey') }), 'hashResult');
+    window.testUuid = () => apiCall('GET', '/uuid?count=' + encodeURIComponent(valueOf('uuidCount') || '1'), 'uuidResult');
+    window.testJwt = () => apiCall('GET', '/jwt/decode?token=' + encodeURIComponent(valueOf('jwtInput')), 'jwtResult');
+    window.testCidr = () => apiCall('GET', '/cidr?' + buildQuery({ cidr: valueOf('cidrInput'), ip: valueOf('cidrIp') }), 'cidrResult');
+    window.testTime = () => {
+      const qs = buildQuery({ tz: valueOf('timeTz'), ts: valueOf('timeTs') });
+      apiCall('GET', '/time' + (qs ? '?' + qs : ''), 'timeResult');
+    };
+    window.testHeaders = () => apiCall('GET', '/headers', 'headersResult');
+    window.testCsp = () => apiCall('GET', '/security/csp?policy=' + encodeURIComponent(valueOf('cspInput')), 'cspResult');
+    window.testTotp = () => apiCall('GET', '/totp?secret=' + encodeURIComponent(valueOf('totpSecret')), 'totpResult');
+    window.testSri = () => apiCall('GET', '/sri?' + buildQuery({ text: valueOf('sriInput'), algo: valueOf('sriAlgo') }), 'sriResult');
+    window.testPasswordStrength = () => apiCall('GET', '/password/strength?password=' + encodeURIComponent(valueOf('pwdStrengthInput')), 'pwdStrengthResult');
+    window.testDiff = () => apiCall('GET', '/diff?' + buildQuery({ a: valueOf('diffA'), b: valueOf('diffB') }), 'diffResult');
+    window.testMarkdown = () => apiCall('GET', '/markdown?' + buildQuery({ text: valueOf('markdownInput'), format: valueOf('markdownFormat') }), 'markdownResult');
+    window.testCsv = () => apiCall('GET', '/csv?data=' + encodeURIComponent(valueOf('csvInput')), 'csvResult');
+    window.testRegex = () => apiCall('GET', '/regex?' + buildQuery({ pattern: valueOf('regexPattern'), flags: valueOf('regexFlags'), input: valueOf('regexInput') }), 'regexResult');
+    window.testPassword = () => apiCall('GET', '/password?' + buildQuery({ type: valueOf('passwordType'), length: valueOf('passwordLength') }), 'passwordResult');
+    window.testUlid = () => apiCall('GET', '/ulid', 'ulidResult');
+    window.testNanoid = () => apiCall('GET', '/nanoid?' + buildQuery({ size: valueOf('nanoidSize'), count: valueOf('nanoidCount') }), 'nanoidResult');
+    window.testDns = () => apiCall('GET', '/dns?' + buildQuery({ name: valueOf('dnsName'), type: valueOf('dnsType') }), 'dnsResult');
+    window.testMime = () => {
+      const raw = valueOf('mimeQuery').trim();
+      const qs = raw.includes('/') ? buildQuery({ mime: raw }) : buildQuery({ ext: raw });
+      apiCall('GET', '/mime?' + qs, 'mimeResult');
+    };
+    window.testWebhookCreate = async () => {
+      showResult('webhookCreateResult', '빈 생성 중...');
+      try {
+        const res = await fetch('/webhook/bin', { method: 'POST' });
+        const text = await res.text();
+        const data = parseJsonSafely(text);
+        if (!res.ok) {
+          showResult('webhookCreateResult', toFriendlyError(res.status, data, text));
+          return;
+        }
+        const binId = (data && (data.id || (data.bin && data.bin.id))) || '';
+        if (binId) document.getElementById('webhookBinId').value = binId;
+        showResult('webhookCreateResult', [
+          '웹훅 빈 생성 완료',
+          'Capture URL: ' + formatValue(data && (data.url || data.captureUrl)),
+          'View URL: ' + formatValue(data && (data.view || data.viewUrl)),
+          '',
+          JSON.stringify(data, null, 2),
+        ]);
+      } catch (err) {
+        showResult('webhookCreateResult', ['빈 생성 오류', err.message]);
+      }
+    };
+    window.testWebhookView = () => {
+      const id = valueOf('webhookBinId').trim();
+      if (!id) return alert('빈 ID를 입력해주세요.');
+      apiCall('GET', '/webhook/bin/' + encodeURIComponent(id), 'webhookViewResult');
     };
   </script>
 </body>
