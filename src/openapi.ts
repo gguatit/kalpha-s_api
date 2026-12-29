@@ -15,6 +15,10 @@ export const OPENAPI = {
     { name: 'Encode/Decode', description: '다양한 형식의 인코딩/디코딩 (Base64, URL, HTML, Hex 등)' },
     { name: 'Security', description: '보안 관련 유틸리티 (헤더 점검, CSP 분석, TOTP)' },
     { name: 'Dev Tools', description: '개발자 유틸리티 (해시/HMAC, UUID, JWT 디코딩, CIDR, 시간, 헤더 에코)' },
+    { name: 'Schedule', description: '크론식 해석·공휴일 조회' },
+    { name: 'Text Tools', description: '텍스트 비교·변환 (diff, markdown, csv, regex)' },
+    { name: 'Random & IDs', description: '안전한 랜덤 비밀번호·ULID·NanoID 생성' },
+    { name: 'Network', description: 'DNS 레코드·MIME 타입 조회' },
     { name: 'Webhook Bin', description: '임시 Webhook 요청 수신함 (1시간 TTL, 최대 200건, 본문 32KB)' },
     { name: 'EdgeForge (BETA)', description: '가짜(Mock) JSON 응답 생성기' },
     { name: 'Tarpit', description: '악성 봇 지연용 허니팟 API' },
@@ -499,6 +503,217 @@ export const OPENAPI = {
         summary: 'Echo request headers as JSON',
         responses: {
           '200': { description: 'Request headers', content: { 'application/json': { schema: { type: 'object' } } } },
+        },
+      },
+    },
+    '/sri': {
+      get: {
+        tags: ['Security'],
+        summary: 'Generate a Subresource Integrity (SRI) string',
+        description: 'Computes the base64 digest of `text` and returns an integrity attribute value (e.g. `sha384-...`).',
+        parameters: [
+          { name: 'text', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'algo', in: 'query', schema: { type: 'string', enum: ['sha256', 'sha384', 'sha512'], default: 'sha384' } },
+        ],
+        responses: {
+          '200': { description: 'SRI string', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/password/strength': {
+      get: {
+        tags: ['Security'],
+        summary: 'Estimate password strength and entropy',
+        parameters: [
+          { name: 'password', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Strength analysis', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/cron': {
+      get: {
+        tags: ['Schedule'],
+        summary: 'Parse a cron expression and list the next run times',
+        parameters: [
+          { name: 'expr', in: 'query', required: true, description: '5-field cron expression (minute hour dom month dow)', schema: { type: 'string' } },
+          { name: 'n', in: 'query', description: 'Number of next runs to return (1-20, default 5)', schema: { type: 'integer', default: 5 } },
+          { name: 'tz', in: 'query', description: 'IANA timezone (default UTC)', schema: { type: 'string', default: 'UTC' } },
+        ],
+        responses: {
+          '200': { description: 'Next run times', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/holidays': {
+      get: {
+        tags: ['Schedule'],
+        summary: 'List public holidays (KR static data)',
+        parameters: [
+          { name: 'year', in: 'query', description: 'Year (available: 2025, 2026; default current year)', schema: { type: 'integer' } },
+          { name: 'country', in: 'query', description: 'Country code (currently KR only)', schema: { type: 'string', default: 'KR' } },
+        ],
+        responses: {
+          '200': { description: 'Holiday list', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request / unsupported country or year', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/diff': {
+      get: {
+        tags: ['Text Tools'],
+        summary: 'Unified diff of two texts',
+        parameters: [
+          { name: 'a', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'b', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Diff result', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+      post: {
+        tags: ['Text Tools'],
+        summary: 'Unified diff of two texts (POST)',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } } } } } },
+        responses: {
+          '200': { description: 'Diff result', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/markdown': {
+      get: {
+        tags: ['Text Tools'],
+        summary: 'Convert Markdown to HTML or plain text',
+        parameters: [
+          { name: 'text', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'format', in: 'query', schema: { type: 'string', enum: ['html', 'plain'], default: 'html' } },
+        ],
+        responses: {
+          '200': { description: 'Converted text', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+      post: {
+        tags: ['Text Tools'],
+        summary: 'Convert Markdown to HTML or plain text (POST raw text or JSON)',
+        requestBody: { required: true, content: { 'text/plain': { schema: { type: 'string' } }, 'application/json': { schema: { type: 'object', properties: { text: { type: 'string' } } } } } },
+        responses: {
+          '200': { description: 'Converted text', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/csv': {
+      get: {
+        tags: ['Text Tools'],
+        summary: 'Parse CSV into JSON',
+        parameters: [
+          { name: 'data', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'header', in: 'query', description: 'Treat first row as header (default true)', schema: { type: 'boolean', default: true } },
+        ],
+        responses: {
+          '200': { description: 'Parsed rows', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+      post: {
+        tags: ['Text Tools'],
+        summary: 'Convert JSON rows to CSV or parse {"csv":"..."}',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { rows: { type: 'array', items: {} }, csv: { type: 'string' } } } } } },
+        responses: {
+          '200': { description: 'CSV or parsed rows', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/regex': {
+      get: {
+        tags: ['Text Tools'],
+        summary: 'Test a regular expression against an input',
+        parameters: [
+          { name: 'pattern', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'input', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'flags', in: 'query', description: 'Regex flags (g i m s u y)', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Matches', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/password': {
+      get: {
+        tags: ['Random & IDs'],
+        summary: 'Generate a secure random password or passphrase',
+        parameters: [
+          { name: 'type', in: 'query', schema: { type: 'string', enum: ['random', 'passphrase'], default: 'random' } },
+          { name: 'length', in: 'query', description: 'Password length (8-128, default 16)', schema: { type: 'integer', default: 16 } },
+          { name: 'lower', in: 'query', schema: { type: 'boolean', default: true } },
+          { name: 'upper', in: 'query', schema: { type: 'boolean', default: true } },
+          { name: 'digits', in: 'query', schema: { type: 'boolean', default: true } },
+          { name: 'symbols', in: 'query', schema: { type: 'boolean', default: true } },
+          { name: 'words', in: 'query', description: 'Passphrase word count (3-12, default 6)', schema: { type: 'integer', default: 6 } },
+          { name: 'sep', in: 'query', description: 'Passphrase separator (default -)', schema: { type: 'string', default: '-' } },
+        ],
+        responses: {
+          '200': { description: 'Generated password/passphrase', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/ulid': {
+      get: {
+        tags: ['Random & IDs'],
+        summary: 'Generate ULIDs',
+        parameters: [{ name: 'count', in: 'query', schema: { type: 'integer', default: 1 } }],
+        responses: { '200': { description: 'ULIDs', content: { 'application/json': { schema: { type: 'object' } } } } },
+      },
+    },
+    '/nanoid': {
+      get: {
+        tags: ['Random & IDs'],
+        summary: 'Generate NanoIDs',
+        parameters: [
+          { name: 'size', in: 'query', schema: { type: 'integer', default: 21 } },
+          { name: 'count', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'alphabet', in: 'query', description: 'Custom alphabet (2-64 unique chars)', schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'NanoIDs', content: { 'application/json': { schema: { type: 'object' } } } } },
+      },
+    },
+    '/dns': {
+      get: {
+        tags: ['Network'],
+        summary: 'Look up DNS records via Cloudflare DoH',
+        parameters: [
+          { name: 'name', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'type', in: 'query', schema: { type: 'string', enum: ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'SOA', 'CAA', 'PTR', 'SRV'], default: 'A' } },
+        ],
+        responses: {
+          '200': { description: 'DNS records', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          '502': { description: 'DNS upstream error', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/mime': {
+      get: {
+        tags: ['Network'],
+        summary: 'Look up MIME type by extension or extension by MIME type',
+        parameters: [
+          { name: 'ext', in: 'query', description: 'File extension (e.g. json)', schema: { type: 'string' } },
+          { name: 'mime', in: 'query', description: 'MIME type (e.g. image/png)', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'MIME lookup result', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          '404': { description: 'Not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
         },
       },
     },

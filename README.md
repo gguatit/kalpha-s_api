@@ -130,6 +130,11 @@ sequenceDiagram
 | **Security API** | HTTP 보안 헤더 분석, CSP 정책 정적 분석, TOTP 코드 생성 |
 | **Dev Tools** | 해시/HMAC, UUID, JWT 디코딩, CIDR 계산, 시간 변환, 헤더 에코 |
 | **Webhook Bin** | 임시 Webhook 요청 수신함 (1시간 TTL, 최대 200건) |
+| **Schedule** | `/cron` 크론식 다음 실행 시각(타임존 지원), `/holidays` 공휴일 목록(KR) |
+| **Text Tools** | `/diff`, `/markdown`, `/csv`, `/regex` |
+| **Random & IDs** | `/password`, `/password/strength`, `/ulid`, `/nanoid` |
+| **Network** | `/dns`(Cloudflare DoH), `/mime` |
+| **보안 보조** | `/sri`(Subresource Integrity 문자열) |
 | **EdgeForge API (Beta)** | 테스트를 위한 가짜(Mock) JSON 응답 생성기 |
 | **Tarpit API** | 악성 봇 지연용 허니팟 API (`/.env` 등) |
 
@@ -639,6 +644,26 @@ curl -X POST "https://api.kalpha.kr/webhook/<id>?hello=1" \
 # 수신 확인
 curl https://api.kalpha.kr/webhook/bin/<id>
 ```
+
+---
+
+## Schedule / Text / Random / Network API (요약)
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| `GET` | `/cron?expr=*/15+*+*+*+*&n=5&tz=Asia/Seoul` | 다음 실행 시각(n=1~20, tz=IANA) |
+| `GET` | `/holidays?year=2026&country=KR` | 공휴일 목록(2025·2026 KR 정적 데이터) |
+| `GET / POST` | `/diff` | unified diff (GET `a`,`b` / POST JSON `{a,b}`) |
+| `GET / POST` | `/markdown?text=...&format=html|plain` | 마크다운 변환(POST는 raw text/JSON) |
+| `GET / POST` | `/csv` | GET `data` → JSON / POST `{rows}` → CSV·`{csv}` → JSON |
+| `GET` | `/regex?pattern=...&flags=g&input=...` | 정규식 매치(입력 5000자·패턴 200자 제한) |
+| `GET` | `/password?type=random` | 안전한 랜덤 비밀번호(length, charset 옵션) |
+| `GET` | `/password?type=passphrase&words=6` | 패스프레이즈 생성 |
+| `GET` | `/password/strength?password=...` | 강도/엔트로피 추정 |
+| `GET` | `/ulid?count=1..100`, `/nanoid?size=21&count=1..100` | 시간정렬 ID / 짧은 ID |
+| `GET` | `/dns?name=example.com&type=A` | DNS 조회(Cloudflare DoH, A/AAAA/CNAME/MX/NS/TXT/SOA/CAA/PTR/SRV) |
+| `GET` | `/mime?ext=json` / `/mime?mime=image/png` | 확장자↔MIME 조회 |
+| `GET` | `/sri?text=...&algo=sha384` | SRI 무결성 문자열(`sha256/384/512`) |
 
 ---
 

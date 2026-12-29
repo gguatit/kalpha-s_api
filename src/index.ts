@@ -18,6 +18,11 @@ import { handleTarpit, tarpitPaths } from './handlers/tarpit';
 import { handleCidr, handleHash, handleHeaders, handleJwtDecode, handleTime, handleUuid } from './handlers/devtools';
 import { handleCsp } from './handlers/csp';
 import { handleTotp } from './handlers/totp';
+import { handleCron, handleHolidays } from './handlers/schedule';
+import { handleCsv, handleDiff, handleMarkdown, handleRegex } from './handlers/texttools';
+import { handleNanoid, handlePassword, handleUlid } from './handlers/idgen';
+import { handleDns, handleMime } from './handlers/net';
+import { handlePasswordStrength, handleSri } from './handlers/secutils';
 import { handleWebhookBinCreate, handleWebhookBinDelete, handleWebhookBinGet, handleWebhookCapture } from './handlers/webhook';
 
 export type { Env };
@@ -222,6 +227,71 @@ export default {
     // GET /headers — 요청 헤더 에코
     if (request.method === 'GET' && pathname === '/headers') {
       return respond(handleHeaders(request));
+    }
+
+    // GET /cron — 크론식 다음 실행 시각
+    if (request.method === 'GET' && pathname === '/cron') {
+      return respond(handleCron(request));
+    }
+
+    // GET /holidays — 공휴일 목록 (KR)
+    if (request.method === 'GET' && pathname === '/holidays') {
+      return respond(handleHolidays(request));
+    }
+
+    // GET/POST /diff — 텍스트 diff
+    if ((request.method === 'GET' || request.method === 'POST') && pathname === '/diff') {
+      return respond(await handleDiff(request));
+    }
+
+    // GET/POST /markdown — 마크다운 변환
+    if ((request.method === 'GET' || request.method === 'POST') && pathname === '/markdown') {
+      return respond(await handleMarkdown(request));
+    }
+
+    // GET/POST /csv — CSV ↔ JSON
+    if ((request.method === 'GET' || request.method === 'POST') && pathname === '/csv') {
+      return respond(await handleCsv(request));
+    }
+
+    // GET /regex — 정규식 테스트
+    if (request.method === 'GET' && pathname === '/regex') {
+      return respond(handleRegex(request));
+    }
+
+    // GET /password — 랜덤 비밀번호/패스프레이즈
+    if (request.method === 'GET' && pathname === '/password') {
+      return respond(handlePassword(request));
+    }
+
+    // GET /password/strength — 비밀번호 강도 추정
+    if (request.method === 'GET' && pathname === '/password/strength') {
+      return respond(handlePasswordStrength(request));
+    }
+
+    // GET /ulid — ULID 생성
+    if (request.method === 'GET' && pathname === '/ulid') {
+      return respond(handleUlid(request));
+    }
+
+    // GET /nanoid — NanoID 생성
+    if (request.method === 'GET' && pathname === '/nanoid') {
+      return respond(handleNanoid(request));
+    }
+
+    // GET /dns — DNS 레코드 조회 (DoH)
+    if (request.method === 'GET' && pathname === '/dns') {
+      return respond(await handleDns(request));
+    }
+
+    // GET /mime — 확장자 ↔ MIME 타입
+    if (request.method === 'GET' && pathname === '/mime') {
+      return respond(handleMime(request));
+    }
+
+    // GET /sri — Subresource Integrity 문자열
+    if (request.method === 'GET' && pathname === '/sri') {
+      return respond(await handleSri(request));
     }
 
     // ─── Security API ──────────────────────────────
