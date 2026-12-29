@@ -18,7 +18,7 @@ import { handleTarpit, tarpitPaths } from './handlers/tarpit';
 import { handleCidr, handleHash, handleHeaders, handleJwtDecode, handleTime, handleUuid } from './handlers/devtools';
 import { handleCsp } from './handlers/csp';
 import { handleTotp } from './handlers/totp';
-import { handleCron, handleHolidays } from './handlers/schedule';
+import { handleCron } from './handlers/schedule';
 import { handleCsv, handleDiff, handleMarkdown, handleRegex } from './handlers/texttools';
 import { handleNanoid, handlePassword, handleUlid } from './handlers/idgen';
 import { handleDns, handleMime } from './handlers/net';
@@ -232,11 +232,6 @@ export default {
     // GET /cron — 크론식 다음 실행 시각
     if (request.method === 'GET' && pathname === '/cron') {
       return respond(handleCron(request));
-    }
-
-    // GET /holidays — 공휴일 목록 (KR)
-    if (request.method === 'GET' && pathname === '/holidays') {
-      return respond(handleHolidays(request));
     }
 
     // GET/POST /diff — 텍스트 diff

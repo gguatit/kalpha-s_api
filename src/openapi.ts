@@ -15,7 +15,7 @@ export const OPENAPI = {
     { name: 'Encode/Decode', description: '다양한 형식의 인코딩/디코딩 (Base64, URL, HTML, Hex 등)' },
     { name: 'Security', description: '보안 관련 유틸리티 (헤더 점검, CSP 분석, TOTP)' },
     { name: 'Dev Tools', description: '개발자 유틸리티 (해시/HMAC, UUID, JWT 디코딩, CIDR, 시간, 헤더 에코)' },
-    { name: 'Schedule', description: '크론식 해석·공휴일 조회' },
+    { name: 'Schedule', description: '크론식 해석' },
     { name: 'Text Tools', description: '텍스트 비교·변환 (diff, markdown, csv, regex)' },
     { name: 'Random & IDs', description: '안전한 랜덤 비밀번호·ULID·NanoID 생성' },
     { name: 'Network', description: 'DNS 레코드·MIME 타입 조회' },
@@ -546,20 +546,6 @@ export const OPENAPI = {
         responses: {
           '200': { description: 'Next run times', content: { 'application/json': { schema: { type: 'object' } } } },
           '400': { description: 'Bad Request', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
-        },
-      },
-    },
-    '/holidays': {
-      get: {
-        tags: ['Schedule'],
-        summary: 'List public holidays (KR static data)',
-        parameters: [
-          { name: 'year', in: 'query', description: 'Year (available: 2025, 2026; default current year)', schema: { type: 'integer' } },
-          { name: 'country', in: 'query', description: 'Country code (currently KR only)', schema: { type: 'string', default: 'KR' } },
-        ],
-        responses: {
-          '200': { description: 'Holiday list', content: { 'application/json': { schema: { type: 'object' } } } },
-          '400': { description: 'Bad Request / unsupported country or year', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
         },
       },
     },

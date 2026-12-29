@@ -144,7 +144,7 @@
     <!-- Schedule -->
     <div class="section">
       <h2>날짜·스케줄</h2>
-      <p>크론식 다음 실행 시각 계산과 공휴일 조회</p>
+      <p>크론식 다음 실행 시각 계산</p>
       <div class="api-grid">
         <div class="api-card">
           <h3>크론식 해석 (GET /cron)</h3>
@@ -156,16 +156,6 @@
             <button class="btn" onclick="testCron()">계산</button>
           </div>
           <pre id="cronResult" class="result-box"></pre>
-        </div>
-        <div class="api-card">
-          <h3>공휴일 (GET /holidays)</h3>
-          <p>연도별 공휴일 목록 (KR: 2025~2026)</p>
-          <div class="input-group wrap">
-            <input type="number" id="holidayYear" value="2026" placeholder="연도" style="max-width:100px">
-            <input type="text" id="holidayCountry" value="KR" placeholder="국가" style="max-width:90px">
-            <button class="btn" onclick="testHolidays()">조회</button>
-          </div>
-          <pre id="holidayResult" class="result-box"></pre>
         </div>
       </div>
     </div>
@@ -720,7 +710,6 @@ guest,20</textarea>
     const valueOf = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
 
     window.testCron = () => apiCall('GET', '/cron?' + buildQuery({ expr: valueOf('cronExpr'), n: valueOf('cronN'), tz: valueOf('cronTz') }), 'cronResult');
-    window.testHolidays = () => apiCall('GET', '/holidays?' + buildQuery({ year: valueOf('holidayYear'), country: valueOf('holidayCountry') }), 'holidayResult');
     window.testHash = () => apiCall('GET', '/hash?' + buildQuery({ text: valueOf('hashText'), algo: valueOf('hashAlgo'), key: valueOf('hashKey') }), 'hashResult');
     window.testUuid = () => apiCall('GET', '/uuid?count=' + encodeURIComponent(valueOf('uuidCount') || '1'), 'uuidResult');
     window.testJwt = () => apiCall('GET', '/jwt/decode?token=' + encodeURIComponent(valueOf('jwtInput')), 'jwtResult');
