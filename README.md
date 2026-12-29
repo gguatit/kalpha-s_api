@@ -33,7 +33,8 @@ graph TB
     end
 
     subgraph "Storage"
-        J[Cloudflare KV<br/>DEAD_DROP Namespace]
+        J[Cloudflare KV<br/>Rate Limit Counter]
+        K[Cloudflare D1<br/>dead_drops Table]
     end
 
     A -->|HTTPS| B
@@ -48,7 +49,7 @@ graph TB
     E --> M
     E --> T
     E --> I
-    F -->|put / get / delete| J
+    F -->|atomic INSERT / DELETE RETURNING| K
     E -.->|Rate Limit Counter| J
 ```
 
@@ -60,8 +61,8 @@ graph TB
 3. Bearer 토큰 인증 검사 (/store, /read/{id} 대상, API_KEY 설정 시)
 4. IP 기반 Rate Limiting (KV 카운터, 60초 윈도우, 60회 제한)
 5. 라우팅 → 해당 핸들러로 요청 전달
-   ├── POST /store       → 메시지 저장 (KV, TTL 1시간)
-   ├── GET  /read/{id}   → 메시지 읽기 & 즉시 삭제
+   ├── POST /store       → 메시지 저장 (D1, 1시간 만료)
+   ├── GET  /read/{id}   → 메시지 원자적 읽기 & 즉시 삭제
    ├── GET  /ip          → CF 엣지 데이터 기반 IP 정보
    ├── GET  /ip/simple   → IP 주소만 반환
    ├── GET  /qr          → QR 코드 생성 (SVG/JSON)
@@ -79,31 +80,29 @@ graph TB
 sequenceDiagram
     participant C as Client
     participant W as Worker
-    participant KV as Cloudflare KV
+    participant D1 as Cloudflare D1
 
-    Note over C,KV: 1. 메시지 저장
+    Note over C,D1: 1. 메시지 저장
     C->>W: POST /store (message)
     W->>W: Auth 검사 + Rate Limit 확인
-    W->>W: 메시지 유효성 검증 (빈값, 2000자 제한)
+    W->>W: 메시지 유효성 검증 (빈값, 10000자 제한)
     W->>W: UUID 생성
-    W->>KV: put(id, message, TTL=3600)
-    KV-->>W: OK
+    W->>D1: INSERT INTO dead_drops (id, message, expires_at)
+    D1-->>W: OK
     W-->>C: 201 { id }
 
-    Note over C,KV: 2. 메시지 읽기 (일회성)
+    Note over C,D1: 2. 메시지 읽기 (원자적 1회 소비)
     C->>W: GET /read/{id}
     W->>W: Auth 검사 + Rate Limit 확인
     W->>W: UUID 형식 검증
-    W->>KV: get(id)
-    KV-->>W: message
-    W->>KV: delete(id)
-    KV-->>W: OK
+    W->>D1: DELETE FROM dead_drops WHERE id = ? AND expires_at > now RETURNING message
+    D1-->>W: message (단 한 번만 반환)
     W-->>C: 200 { message }
 
-    Note over C,KV: 3. 재조회 시도 (실패)
-    C->>W: GET /read/{id}
-    W->>KV: get(id)
-    KV-->>W: null
+    Note over C,D1: 3. 동시/재조회 시도 (실패)
+    C->>W: GET /read/{id} (동시 요청 포함)
+    W->>D1: 같은 DELETE ... RETURNING 실행
+    D1-->>W: 결과 없음 (이미 삭제됨/만료됨)
     W-->>C: 404 not found or already read
 ```
 
@@ -156,7 +155,7 @@ curl https://api.kalpha.kr/read/<id>
 { "message": "비밀 메시지입니다" }
 ```
 
-> ⚠️ 메시지는 **한 번 읽으면 즉시 삭제**됩니다. 저장 후 1시간이 지나면 자동 만료됩니다.
+> ⚠️ 메시지는 **한 번 읽으면 즉시 삭제**됩니다. 동시에 여러 요청이 와도 정확히 1건만 열람할 수 있고, 저장 후 1시간이 지나면 만료됩니다.
 
 ### 엔드포인트 요약
 

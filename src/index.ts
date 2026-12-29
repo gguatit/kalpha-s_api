@@ -99,7 +99,15 @@ export default {
 
       try {
         const id = crypto.randomUUID();
-        await env.DEAD_DROP.put(id, message, { expirationTtl: 3600 });
+        await env.DEAD_DROP_DB.prepare(
+          'INSERT INTO dead_drops (id, message, expires_at) VALUES (?, ?, ?)'
+        ).bind(id, message, Date.now() + 3600000).run();
+        // Best-effort cleanup so expired rows do not accumulate.
+        try {
+          await env.DEAD_DROP_DB.prepare('DELETE FROM dead_drops WHERE expires_at <= ?').bind(Date.now()).run();
+        } catch (cleanupError) {
+          console.error('[POST /store] cleanup error:', cleanupError);
+        }
 
         const respHeaders = {
           'content-type': 'application/json',
@@ -122,13 +130,14 @@ export default {
         if (!id) return respond(jsonResponse({ error: 'missing id' }, 400));
         if (!UUID_REGEX.test(id)) return respond(jsonResponse({ error: 'invalid id format' }, 400));
 
-        const message = await env.DEAD_DROP.get(id);
-        if (message === null) {
+        const row = await env.DEAD_DROP_DB.prepare(
+          'DELETE FROM dead_drops WHERE id = ? AND expires_at > ? RETURNING message'
+        ).bind(id, Date.now()).first<{ message: string }>();
+        if (!row || typeof row.message !== 'string') {
           return respond(jsonResponse({ error: 'not found or already read' }, 404));
         }
 
-        await env.DEAD_DROP.delete(id);
-        return respond(jsonResponse({ message }, 200));
+        return respond(jsonResponse({ message: row.message }, 200));
       } catch (e) {
         console.error('[GET /read] error:', e);
         return respond(jsonResponse({ error: 'internal error' }, 500));

@@ -69,3 +69,10 @@
 - **분류**: 설정 오류 (보안 로그 미수집)
 - **문제**: `[observability] enabled = false` 로 설정되어 하위 `[observability.logs]`의 `enabled = true`, `persist = true` 설정이 무효화됨 — 보안 이벤트 로그가 실제로 저장되지 않았음
 - **수정**: `[observability] enabled = true` 로 변경하여 로그 영구 저장 활성화
+
+---
+
+### 11. Dead Drop 1회성 읽기 경쟁 조건 — `src/index.ts`
+- **분류**: 경쟁 조건 (CWE-362)
+- **문제**: 메시지 읽기가 `KV get(id)` → `KV delete(id)`의 별도 연산이라, 같은 id에 동시 요청이 오면 여러 요청이 모두 같은 메시지를 200으로 열람할 수 있었음
+- **수정**: 메시지 저장소를 D1(`dead_drops` 테이블)으로 이전하고, 읽기를 `DELETE FROM dead_drops WHERE id = ? AND expires_at > ? RETURNING message` 단일 SQL로 처리해 정확히 한 요청만 메시지를 받도록 변경. 만료 처리도 같은 연산에서 수행하며, 저장 시 만료 행을 정리
