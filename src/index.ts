@@ -18,6 +18,7 @@ import { handleTarpit, tarpitPaths } from './handlers/tarpit';
 import { handleCidr, handleHash, handleHeaders, handleJwtDecode, handleTime, handleUuid } from './handlers/devtools';
 import { handleCsp } from './handlers/csp';
 import { handleTotp } from './handlers/totp';
+import { handleWebhookBinCreate, handleWebhookBinDelete, handleWebhookBinGet, handleWebhookCapture } from './handlers/webhook';
 
 export type { Env };
 
@@ -100,11 +101,24 @@ export default {
         return respond(jsonResponse({ error: 'message too long' }, 413));
       }
 
+      let ttlSeconds = 3600;
+      const ttlRaw = url.searchParams.get('ttl') ?? request.headers.get('x-dead-drop-ttl');
+      if (ttlRaw !== null) {
+        if (!/^\d+$/.test(ttlRaw.trim())) {
+          return respond(jsonResponse({ error: 'invalid ttl parameter (seconds, 60-86400)' }, 400));
+        }
+        ttlSeconds = parseInt(ttlRaw.trim(), 10);
+        if (ttlSeconds < 60 || ttlSeconds > 86400) {
+          return respond(jsonResponse({ error: 'ttl must be between 60 and 86400 seconds' }, 400));
+        }
+      }
+
       try {
         const id = crypto.randomUUID();
+        const expiresAt = Date.now() + ttlSeconds * 1000;
         await env.DEAD_DROP_DB.prepare(
           'INSERT INTO dead_drops (id, message, expires_at) VALUES (?, ?, ?)'
-        ).bind(id, message, Date.now() + 3600000).run();
+        ).bind(id, message, expiresAt).run();
         // Best-effort cleanup so expired rows do not accumulate.
         try {
           await env.DEAD_DROP_DB.prepare('DELETE FROM dead_drops WHERE expires_at <= ?').bind(Date.now()).run();
@@ -118,7 +132,7 @@ export default {
           'X-DeadDrop-Id': id,
         } as Record<string, string>;
 
-        return respond(new Response(JSON.stringify({ id }), { status: 201, headers: respHeaders }));
+        return respond(new Response(JSON.stringify({ id, expiresAt }), { status: 201, headers: respHeaders }));
       } catch (e) {
         console.error('[POST /store] storage error:', e);
         return respond(jsonResponse({ error: 'internal error' }, 500));
@@ -237,6 +251,31 @@ export default {
     // GET or POST /edgeforge — 가짜 응답 생성
     if ((request.method === 'GET' || request.method === 'POST') && pathname === '/edgeforge') {
       return respond(await handleEdgeForge(request));
+    }
+
+    // ─── Webhook Bin API ───────────────────────────
+
+    // POST /webhook/bin — Webhook Bin 생성 (1시간 유효)
+    if (request.method === 'POST' && pathname === '/webhook/bin') {
+      return respond(await handleWebhookBinCreate(request, env));
+    }
+
+    // GET/DELETE /webhook/bin/:id — 수신 요청 조회 / 삭제
+    if (pathname.startsWith('/webhook/bin/')) {
+      const binId = pathname.slice('/webhook/bin/'.length);
+      if (binId && !binId.includes('/')) {
+        if (request.method === 'GET') return respond(await handleWebhookBinGet(env, binId));
+        if (request.method === 'DELETE') return respond(await handleWebhookBinDelete(env, binId));
+      }
+      return respond(jsonResponse({ error: 'not found' }, 404));
+    }
+
+    // ANY /webhook/:id — 들어온 요청을 그대로 기록
+    if (pathname.startsWith('/webhook/')) {
+      const binId = pathname.slice('/webhook/'.length);
+      if (binId && !binId.includes('/')) {
+        return respond(await handleWebhookCapture(request, env, binId));
+      }
     }
 
     // ─── Docs ────────────────────────────────────

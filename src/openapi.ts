@@ -15,6 +15,7 @@ export const OPENAPI = {
     { name: 'Encode/Decode', description: '다양한 형식의 인코딩/디코딩 (Base64, URL, HTML, Hex 등)' },
     { name: 'Security', description: '보안 관련 유틸리티 (헤더 점검, CSP 분석, TOTP)' },
     { name: 'Dev Tools', description: '개발자 유틸리티 (해시/HMAC, UUID, JWT 디코딩, CIDR, 시간, 헤더 에코)' },
+    { name: 'Webhook Bin', description: '임시 Webhook 요청 수신함 (1시간 TTL, 최대 200건, 본문 32KB)' },
     { name: 'EdgeForge (BETA)', description: '가짜(Mock) JSON 응답 생성기' },
     { name: 'Tarpit', description: '악성 봇 지연용 허니팟 API' },
   ],
@@ -30,7 +31,10 @@ export const OPENAPI = {
       },
       StoreResponse: {
         type: 'object',
-        properties: { id: { type: 'string' } },
+        properties: {
+          id: { type: 'string' },
+          expiresAt: { type: 'integer', description: 'Expiry timestamp (epoch ms)' },
+        },
         required: ['id'],
       },
       ReadResponse: {
@@ -154,6 +158,9 @@ export const OPENAPI = {
         tags: ['Dead Drop'],
         summary: 'Store a secret message',
         description: 'Stores a message and returns a single-use id. Accepts JSON `{message}` or plain text body.',
+        parameters: [
+          { name: 'ttl', in: 'query', description: 'TTL in seconds (60-86400, default 3600). Also accepts X-Dead-Drop-TTL header.', schema: { type: 'integer', default: 3600 } },
+        ],
         requestBody: {
           required: true,
           content: {
@@ -492,6 +499,65 @@ export const OPENAPI = {
         summary: 'Echo request headers as JSON',
         responses: {
           '200': { description: 'Request headers', content: { 'application/json': { schema: { type: 'object' } } } },
+        },
+      },
+    },
+    // ── Webhook Bin ──
+    '/webhook/bin': {
+      post: {
+        tags: ['Webhook Bin'],
+        summary: 'Create a temporary webhook capture bin (1 hour TTL)',
+        responses: {
+          '201': {
+            description: 'Created bin',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                    url: { type: 'string', example: 'https://api.kalpha.kr/webhook/abc123' },
+                    view: { type: 'string', example: 'https://api.kalpha.kr/webhook/bin/abc123' },
+                    createdAt: { type: 'integer' },
+                    expiresAt: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/webhook/bin/{id}': {
+      get: {
+        tags: ['Webhook Bin'],
+        summary: 'List requests received by a bin',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Bin and captured requests', content: { 'application/json': { schema: { type: 'object' } } } },
+          '404': { description: 'Bin not found or expired', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+      delete: {
+        tags: ['Webhook Bin'],
+        summary: 'Delete a bin and its requests',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Deleted', content: { 'application/json': { schema: { type: 'object' } } } },
+          '404': { description: 'Bin not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/webhook/{id}': {
+      post: {
+        tags: ['Webhook Bin'],
+        summary: 'Send a request to a webhook bin (any HTTP method accepted)',
+        description: 'Captures the request method, headers, query string and body (truncated at 32KB). Any HTTP method is accepted.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Captured', content: { 'application/json': { schema: { type: 'object' } } } },
+          '404': { description: 'Bin not found or expired', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          '429': { description: 'Bin is full (200 requests)', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
         },
       },
     },

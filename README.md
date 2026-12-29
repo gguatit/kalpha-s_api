@@ -129,6 +129,7 @@ sequenceDiagram
 | **Encode/Decode** | 다양한 형식의 인코딩/디코딩 (Base64, Base32, URL, HTML, Hex 등) |
 | **Security API** | HTTP 보안 헤더 분석, CSP 정책 정적 분석, TOTP 코드 생성 |
 | **Dev Tools** | 해시/HMAC, UUID, JWT 디코딩, CIDR 계산, 시간 변환, 헤더 에코 |
+| **Webhook Bin** | 임시 Webhook 요청 수신함 (1시간 TTL, 최대 200건) |
 | **EdgeForge API (Beta)** | 테스트를 위한 가짜(Mock) JSON 응답 생성기 |
 | **Tarpit API** | 악성 봇 지연용 허니팟 API (`/.env` 등) |
 
@@ -149,12 +150,19 @@ curl -X POST https://api.kalpha.kr/store \
 # 또는 텍스트 바디로 저장
 echo "secret" | curl -X POST https://api.kalpha.kr/store \
   -H "Content-Type: text/plain" --data-binary @-
+
+# TTL 지정 (초, 60~86400, 기본 3600)
+curl -X POST "https://api.kalpha.kr/store?ttl=600" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"10분 뒤 만료"}'
 ```
 
 **응답:**
 ```json
-{ "id": "550e8400-e29b-41d4-a716-446655440000" }
+{ "id": "550e8400-e29b-41d4-a716-446655440000", "expiresAt": 1717893723000 }
 ```
+
+> TTL은 `?ttl=` 쿼리 또는 `X-Dead-Drop-TTL` 헤더로 지정합니다 (60~86400초, 기본 3600초).
 
 ### 메시지 읽기
 
@@ -167,7 +175,7 @@ curl https://api.kalpha.kr/read/<id>
 { "message": "비밀 메시지입니다" }
 ```
 
-> ⚠️ 메시지는 **한 번 읽으면 즉시 삭제**됩니다. 동시에 여러 요청이 와도 정확히 1건만 열람할 수 있고, 저장 후 1시간이 지나면 만료됩니다.
+> ⚠️ 메시지는 **한 번 읽으면 즉시 삭제**됩니다. 동시에 여러 요청이 와도 정확히 1건만 열람할 수 있고, 기본 1시간(또는 지정 TTL) 뒤 만료됩니다.
 
 ### 엔드포인트 요약
 
@@ -606,6 +614,31 @@ curl -H "Authorization: Bearer YOUR_API_KEY" https://api.kalpha.kr/store ...
 ```
 
 > IP Info API(`/ip`, `/ip/simple`)는 인증 없이 사용 가능합니다.
+
+---
+
+## Webhook Bin API
+
+외부 서비스의 Webhook 요청을 받아 확인할 수 있는 임시 수신함입니다 (1시간 TTL · 최대 200건 · 본문 32KB 저장).
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| `POST` | `/webhook/bin` | Bin 생성 → `{id, url, view, createdAt, expiresAt}` |
+| `ANY` | `/webhook/{id}` | Bin으로 들어온 요청 기록 (메서드·헤더·쿼리·본문) |
+| `GET` | `/webhook/bin/{id}` | Bin 정보 및 수신 요청 목록 조회 |
+| `DELETE` | `/webhook/bin/{id}` | Bin 및 수신 요청 삭제 |
+
+```bash
+# Bin 생성
+curl -X POST https://api.kalpha.kr/webhook/bin
+
+# 웹훅 보내기 (어떤 메서드든 가능)
+curl -X POST "https://api.kalpha.kr/webhook/<id>?hello=1" \
+  -H "Content-Type: application/json" -d '{"event":"test"}'
+
+# 수신 확인
+curl https://api.kalpha.kr/webhook/bin/<id>
+```
 
 ---
 
